@@ -34,7 +34,9 @@
 
 ## 🎮 在线 Demo
 
-打开 [dashboard/index.html](./dashboard/index.html) 即可在浏览器中查看交互式仪表盘（无需安装任何依赖）。
+👉 **https://liqihang6.github.io/liqihang/dashboard/** — 5 张图 + KPI 卡片 + 筛选器，浏览器直接打开
+
+源码：[dashboard/index.html](./dashboard/index.html)
 
 ## 📬 联系方式
 
