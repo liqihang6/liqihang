@@ -40,11 +40,8 @@
 
 ## 📬 联系方式
 
-- 邮箱：见 [resume/](./resume/) 目录下的简历 PDF
-- 微信：见简历
 - GitHub：[@liqihang6](https://github.com/liqihang6)
-
-> ⚠️ 由于求职场景下简历包含个人联系方式，本仓库公开时已对邮箱/电话做隐式托管（请直接下载 `resume/` 下 PDF 查看完整联系方式）。
+- 邮箱/微信：求职中，欢迎通过 GitHub 私信联系
 
 ## 📜 License
 
