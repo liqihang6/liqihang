@@ -141,29 +141,6 @@
     </div>
   </header>
 
-  <!-- 筛选器 -->
-  <div class="filter-bar">
-    <label>📅 分析起点日期：</label>
-    <select id="cohortFilter">
-      <option value="2017-11-25">2017-11-25</option>
-      <option value="2017-11-26">2017-11-26</option>
-      <option value="2017-11-27">2017-11-27</option>
-      <option value="2017-11-28">2017-11-28</option>
-    </select>
-    <label>🎯 行为类型：</label>
-    <select id="behaviorFilter">
-      <option value="all">全部行为 (pv/fav/cart/buy)</option>
-      <option value="buy">仅购买 (buy)</option>
-      <option value="pv">仅浏览 (pv)</option>
-    </select>
-    <label>📦 品类 TOP：</label>
-    <select id="topNFilter">
-      <option value="5">TOP 5</option>
-      <option value="10" selected>TOP 10</option>
-      <option value="15">TOP 15</option>
-    </select>
-  </div>
-
   <!-- KPI 卡片 -->
   <div class="kpi-row">
     <div class="kpi-card">
@@ -480,16 +457,6 @@ new Chart(document.getElementById('behaviorChart'), {
   }
 });
 
-// ========== 筛选器联动（演示用）==========
-document.getElementById('cohortFilter').addEventListener('change', function() {
-  console.log('Cohort changed to:', this.value, '（演示：实际数据基于抽样 500 万条汇总）');
-});
-document.getElementById('behaviorFilter').addEventListener('change', function() {
-  console.log('Behavior filter changed to:', this.value);
-});
-document.getElementById('topNFilter').addEventListener('change', function() {
-  console.log('Top N changed to:', this.value);
-});
 </script>
 </body>
 </html>
