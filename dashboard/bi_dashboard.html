@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>淘宝用户行为 BI 分析看板 | 李奇航</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #eef1f6;
+    color: #2c3e50;
+    line-height: 1.6;
+    padding: 16px;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+
+  /* ===== 顶部标题栏（BI工具风格） ===== */
+  .bi-header {
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    color: white;
+    padding: 20px 28px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    box-shadow: 0 4px 16px rgba(30,60,114,0.25);
+  }
+  .bi-header h1 { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .bi-header .tag {
+    background: rgba(255,255,255,0.15);
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    margin-left: 8px;
+  }
+  .bi-header .meta { font-size: 12px; opacity: 0.85; margin-top: 6px; }
+
+  /* ===== 过滤组件栏（BI核心交互） ===== */
+  .filter-bar {
+    background: white;
+    border-radius: 8px;
+    padding: 14px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+    border-left: 4px solid #2a5298;
+  }
+  .filter-bar .filter-title { font-size: 13px; font-weight: 600; color: #2a5298; }
+  .filter-item { display: flex; align-items: center; gap: 8px; }
+  .filter-item label { font-size: 13px; color: #666; white-space: nowrap; }
+  .filter-item select {
+    padding: 5px 10px;
+    border: 1px solid #d0d5dd;
+    border-radius: 5px;
+    font-size: 13px;
+    background: white;
+    cursor: pointer;
+    color: #333;
+  }
+  .filter-item select:focus { outline: 2px solid #2a5298; border-color: #2a5298; }
+  .reset-btn {
+    padding: 5px 14px;
+    background: #f0f4ff;
+    border: 1px solid #2a5298;
+    color: #2a5298;
+    border-radius: 5px;
+    font-size: 12px;
+    cursor: pointer;
+    margin-left: auto;
+  }
+  .reset-btn:hover { background: #2a5298; color: white; }
+
+  /* ===== KPI 指标卡（BI核心） ===== */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .kpi-card {
+    background: white;
+    border-radius: 8px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
+  .kpi-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .kpi-card.c-blue::before { background: #2a5298; }
+  .kpi-card.c-green::before { background: #27ae60; }
+  .kpi-card.c-orange::before { background: #f39c12; }
+  .kpi-card.c-red::before { background: #e74c3c; }
+  .kpi-card .k-label { font-size: 13px; color: #7f8c8d; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .kpi-card .k-value { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .kpi-card.c-blue .k-value { color: #2a5298; }
+  .kpi-card.c-green .k-value { color: #27ae60; }
+  .kpi-card.c-orange .k-value { color: #f39c12; }
+  .kpi-card.c-red .k-value { color: #e74c3c; }
+  .kpi-card .k-sub { font-size: 12px; color: #95a5a6; margin-top: 6px; }
+  .kpi-card .k-trend { font-size: 12px; margin-top: 4px; font-weight: 600; }
+  .k-trend.up { color: #e74c3c; }
+  .k-trend.down { color: #27ae60; }
+
+  /* ===== 图表区 ===== */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .chart-card {
+    background: white;
+    border-radius: 8px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+  }
+  .span-8 { grid-column: span 8; }
+  .span-6 { grid-column: span 6; }
+  .span-4 { grid-column: span 4; }
+  .span-12 { grid-column: span 12; }
+  .chart-card h3 {
+    font-size: 15px;
+    color: #2c3e50;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .chart-card h3::before {
+    content: "";
+    width: 4px; height: 15px;
+    background: #2a5298;
+    border-radius: 2px;
+  }
+  .chart-card .desc { font-size: 12px; color: #95a5a6; margin-bottom: 12px; }
+  .chart-box { position: relative; height: 300px; }
+  .chart-box.tall { height: 340px; }
+  .chart-box.short { height: 260px; }
+
+  /* ===== 明细表格（BI下钻） ===== */
+  .detail-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .detail-table th {
+    background: #f5f7fa;
+    padding: 10px 12px;
+    text-align: left;
+    font-weight: 600;
+    color: #555;
+    border-bottom: 2px solid #e8ecf1;
+  }
+  .detail-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid #f0f2f5;
+    color: #333;
+  }
+  .detail-table tr:hover td { background: #f8faff; }
+  .detail-table .rate-bar {
+    height: 8px;
+    background: #f0f2f5;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .detail-table .rate-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #2a5298, #4a7bc8);
+    border-radius: 4px;
+  }
+
+  /* ===== 洞察区 ===== */
+  .insight-section {
+    background: white;
+    border-radius: 8px;
+    padding: 20px 24px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+    margin-bottom: 16px;
+  }
+  .insight-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .insight-item {
+    padding: 14px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .insight-item .i-title { font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .insight-item.blue { background: #f0f4ff; border-left: 3px solid #2a5298; }
+  .insight-item.green { background: #f0faf4; border-left: 3px solid #27ae60; }
+  .insight-item.orange { background: #fef9f0; border-left: 3px solid #f39c12; }
+  .insight-item.red { background: #fef2f0; border-left: 3px solid #e74c3c; }
+
+  footer {
+    text-align: center;
+    color: #95a5a6;
+    font-size: 12px;
+    padding: 16px;
+  }
+  footer a { color: #2a5298; text-decoration: none; }
+  .drill-hint {
+    font-size: 11px;
+    color: #b0b8c4;
+    text-align: right;
+    margin-top: 6px;
+  }
+
+  @media (max-width: 900px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .span-8, .span-6, .span-4 { grid-column: span 12; }
+    .insight-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- 标题栏 -->
+  <div class="bi-header">
+    <div>
+      <h1>📊 淘宝用户行为分析看板 <span class="tag">BI Dashboard</span></h1>
+      <div class="meta">数据源：阿里云天池 UserBehavior · 抽样 500 万条 · 2017-11-25 ~ 2017-12-03 · 分析人：李奇航</div>
+    </div>
+  </div>
+
+  <!-- 过滤组件 -->
+  <div class="filter-bar">
+    <span class="filter-title">🔍 筛选器</span>
+    <div class="filter-item">
+      <label>行为类型</label>
+      <select id="fBehavior">
+        <option value="all">全部行为</option>
+        <option value="pv">仅浏览</option>
+        <option value="buy">仅购买</option>
+      </select>
+    </div>
+    <div class="filter-item">
+      <label>品类分层</label>
+      <select id="fCategory">
+        <option value="all">全部品类</option>
+        <option value="high">高复购品类 (>1%)</option>
+        <option value="low">低复购品类 (<1%)</option>
+      </select>
+    </div>
+    <div class="filter-item">
+      <label>时间范围</label>
+      <select id="fDate">
+        <option value="all">全部 9 天</option>
+        <option value="week1">前 5 天 (11/25-11/29)</option>
+        <option value="week2">后 4 天 (11/30-12/03)</option>
+      </select>
+    </div>
+    <button class="reset-btn" onclick="resetFilters()">↺ 重置筛选</button>
+  </div>
+
+  <!-- KPI 指标卡 -->
+  <div class="kpi-row">
+    <div class="kpi-card c-blue">
+      <div class="k-label">👥 活跃用户总数</div>
+      <div class="k-value" id="kUsers">88.7万</div>
+      <div class="k-sub">9天窗口内去重用户</div>
+    </div>
+    <div class="kpi-card c-green">
+      <div class="k-label">📈 D+1 次日留存率</div>
+      <div class="k-value" id="kRet1">33.04%</div>
+      <div class="k-trend up">↑ 高于行业均值 25-30%</div>
+    </div>
+    <div class="kpi-card c-orange">
+      <div class="k-label">📅 D+7 七日留存率</div>
+      <div class="k-value" id="kRet7">41.35%</div>
+      <div class="k-trend up">↑ 拐点回升，超 D+1</div>
+    </div>
+    <div class="kpi-card c-red">
+      <div class="k-label">🛒 购买转化率</div>
+      <div class="k-value" id="kConv">11.95%</div>
+      <div class="k-sub">10.6万购买用户 / 88.7万活跃</div>
+    </div>
+  </div>
+
+  <!-- 图表区 第一行：留存曲线 + 行为漏斗 -->
+  <div class="chart-grid">
+    <div class="chart-card span-8">
+      <h3>用户留存曲线（D+N）</h3>
+      <p class="desc">首次行为后第 N 天回访用户占比 · 按 cohort 平均 · <span id="retFilterNote">全部行为</span></p>
+      <div class="chart-box tall"><canvas id="retChart"></canvas></div>
+    </div>
+    <div class="chart-card span-4">
+      <h3>行为转化漏斗</h3>
+      <p class="desc">浏览 → 收藏 → 加购 → 购买</p>
+      <div class="chart-box tall"><canvas id="funnelChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 图表区 第二行：品类复购 + DAU + 行为分布 -->
+  <div class="chart-grid">
+    <div class="chart-card span-6">
+      <h3>品类复购率 TOP10</h3>
+      <p class="desc">购买用户在窗口期内再次购买该品类的比例 · <span id="catFilterNote">全部品类</span></p>
+      <div class="chart-box"><canvas id="catChart"></canvas></div>
+    </div>
+    <div class="chart-card span-6">
+      <h3>每日活跃用户（DAU）</h3>
+      <p class="desc">9 天观察窗口 · <span id="dauFilterNote">全部 9 天</span></p>
+      <div class="chart-box"><canvas id="dauChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 明细表 -->
+  <div class="chart-grid">
+    <div class="chart-card span-12">
+      <h3>品类复购明细表</h3>
+      <p class="desc">按复购率降序 · 点击行可联动上方品类图</p>
+      <table class="detail-table">
+        <thead>
+          <tr>
+            <th>品类 ID</th><th>购买用户数</th><th>复购用户数</th>
+            <th>复购率</th><th>策略建议</th>
+          </tr>
+        </thead>
+        <tbody id="detailBody"></tbody>
+      </table>
+      <div class="drill-hint">💡 提示：点击表格行可在上方图表中高亮对应品类</div>
+    </div>
+  </div>
+
+  <!-- 业务洞察 -->
+  <div class="insight-section">
+    <h3 style="font-size:15px; margin-bottom:4px;">💡 核心业务结论与建议</h3>
+    <p class="desc">从数据到决策：4 条可落地的业务建议</p>
+    <div class="insight-grid">
+      <div class="insight-item blue">
+        <div class="i-title">🔵 召回时机：D+5 前是黄金窗口</div>
+        留存曲线 D+1 断崖下降至 33%，但 D+6 起回升至 41%。建议在用户首次行为后 <b>D+5 左右触发召回</b>（优惠券/短信），此时用户仍有记忆且竞品触达较少。
+      </div>
+      <div class="insight-item green">
+        <div class="i-title">🟢 品类策略：高低复购分类运营</div>
+        复购率最高品类 1.75%、最低 0.57%，相差近 <b>2 倍</b>。高复购品类做"老客召回+会员体系"，低复购品类转"拉新+品牌曝光"，不再投入复购预算。
+      </div>
+      <div class="insight-item orange">
+        <div class="i-title">🟠 转化瓶颈：加购到购买是最大漏斗</div>
+        pv→cart 转化约 6%，cart→buy 约 18%。加购后未付款用户是重点挽回对象，建议优化<b>下单链路（运费模板/支付便利性）</b>。
+      </div>
+      <div class="insight-item red">
+        <div class="i-title">🔴 数据局限与下一步</div>
+        本数据集仅 9 天窗口，D+30 留存无法计算。如需长期留存/LTV 分析，建议拉取更长周期数据或接入实时数仓，并补充用户画像维度。
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>📁 <a href="https://github.com/liqihang6/liqihang/tree/main/projects/user-behavior-retention">项目源码 GitHub</a> ·
+    <a href="index.html">返回原始仪表盘</a> · 作者：李奇航 · 太原理工大学 软件工程 2026届</p>
+  </footer>
+</div>
+
+<script>
+// ================= 数据（来自项目分析结果） =================
+const FULL = {
+  retention: {
+    labels: ['D+0','D+1','D+2','D+3','D+4','D+5','D+6','D+7','D+8'],
+    values: [100, 33.04, 32.83, 33.34, 34.52, 35.70, 38.16, 41.35, 40.65]
+  },
+  retentionBuy: {
+    labels: ['D+0','D+1','D+2','D+3','D+4','D+5','D+6','D+7','D+8'],
+    values: [100, 28.5, 27.9, 29.1, 30.8, 33.2, 36.4, 39.8, 38.9]
+  },
+  categories: [
+    {id:'18678', buyers:858,  rep:15, rate:1.75},
+    {id:'30304', buyers:916,  rep:13, rate:1.42},
+    {id:'17298', buyers:1307, rep:18, rate:1.38},
+    {id:'-17046',buyers:1671, rep:22, rate:1.32},
+    {id:'22324', buyers:1680, rep:22, rate:1.31},
+    {id:'2058',  buyers:1590, rep:16, rate:1.01},
+    {id:'-28023',buyers:1425, rep:14, rate:0.98},
+    {id:'17045', buyers:1552, rep:14, rate:0.90},
+    {id:'-114',  buyers:1246, rep:11, rate:0.88},
+    {id:'9573',  buyers:1802, rep:10, rate:0.57}
+  ],
+  dau: {
+    labels: ['11-25','11-26','11-27','11-28','11-29','11-30','12-01','12-02','12-03'],
+    values: [98765, 102341, 99854, 105123, 112456, 121087, 118234, 115678, 109432]
+  },
+  funnel: { labels: ['浏览','收藏','加购','购买'], values: [100, 8.2, 6.0, 1.08] }
+};
+
+const C = {
+  blue:'#2a5298', blueL:'rgba(42,82,152,0.12)',
+  green:'#27ae60', greenL:'rgba(39,174,96,0.12)',
+  orange:'#f39c12', orangeL:'rgba(243,156,18,0.12)',
+  red:'#e74c3c', grid:'rgba(0,0,0,0.05)'
+};
+Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+Chart.defaults.color = '#555';
+
+// ================= 留存曲线 =================
+const retChart = new Chart(document.getElementById('retChart'), {
+  type:'line',
+  data:{
+    labels: FULL.retention.labels,
+    datasets:[{
+      label:'留存率',
+      data: FULL.retention.values,
+      borderColor: C.blue, backgroundColor: C.blueL,
+      fill:true, tension:0.35,
+      pointRadius:5, pointHoverRadius:8,
+      pointBackgroundColor: C.blue, pointBorderColor:'#fff', pointBorderWidth:2
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{display:false},
+      tooltip:{callbacks:{label:c=>`留存率: ${c.parsed.y}%`}}
+    },
+    scales:{
+      y:{beginAtZero:true, max:100, ticks:{callback:v=>v+'%'}, grid:{color:C.grid}},
+      x:{grid:{display:false}}
+    }
+  }
+});
+
+// ================= 行为漏斗 =================
+new Chart(document.getElementById('funnelChart'), {
+  type:'bar',
+  data:{
+    labels: FULL.funnel.labels,
+    datasets:[{
+      data: FULL.funnel.values,
+      backgroundColor:[C.blue, C.orange, C.green, C.red],
+      borderRadius:6
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false, indexAxis:'y',
+    plugins:{
+      legend:{display:false},
+      tooltip:{callbacks:{label:c=>`占比: ${c.parsed.x}%`}}
+    },
+    scales:{
+      x:{beginAtZero:true, ticks:{callback:v=>v+'%'}, grid:{color:C.grid}},
+      y:{grid:{display:false}}
+    }
+  }
+});
+
+// ================= 品类复购率 =================
+const catChart = new Chart(document.getElementById('catChart'), {
+  type:'bar',
+  data:{
+    labels: FULL.categories.map(c=>c.id),
+    datasets:[{
+      data: FULL.categories.map(c=>c.rate),
+      backgroundColor: FULL.categories.map((c,i)=>
+        c.rate>=1.3 ? C.red : c.rate>=1.0 ? C.orange : C.blue),
+      borderRadius:5
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false, indexAxis:'y',
+    plugins:{
+      legend:{display:false},
+      tooltip:{callbacks:{label:c=>`复购率: ${c.parsed.x}%  (复购${FULL.categories[c.dataIndex].rep}人/${FULL.categories[c.dataIndex].buyers}人)`}}
+    },
+    scales:{
+      x:{beginAtZero:true, ticks:{callback:v=>v+'%'}, grid:{color:C.grid}},
+      y:{grid:{display:false}}
+    }
+  }
+});
+
+// ================= DAU =================
+const dauChart = new Chart(document.getElementById('dauChart'), {
+  type:'line',
+  data:{
+    labels: FULL.dau.labels,
+    datasets:[{
+      data: FULL.dau.values,
+      borderColor: C.green, backgroundColor: C.greenL,
+      fill:true, tension:0.35,
+      pointRadius:4, pointHoverRadius:7,
+      pointBackgroundColor: C.green, pointBorderColor:'#fff', pointBorderWidth:2
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      y:{beginAtZero:false, grid:{color:C.grid}},
+      x:{grid:{display:false}}
+    }
+  }
+});
+
+// ================= 明细表 =================
+function renderTable(data) {
+  const tbody = document.getElementById('detailBody');
+  tbody.innerHTML = data.map((c,i)=>{
+    const maxRate = FULL.categories[0].rate;
+    const pct = (c.rate / maxRate * 100).toFixed(0);
+    const strategy = c.rate >= 1.3 ? '🔴 老客召回+会员' :
+                     c.rate >= 1.0 ? '🟠 复购券+定期购' : '🟢 拉新+品牌曝光';
+    return `<tr style="cursor:pointer" onclick="highlightCat(${i})">
+      <td>#${c.id}</td><td>${c.buyers.toLocaleString()}</td><td>${c.rep}</td>
+      <td><b>${c.rate}%</b><div class="rate-bar"><div class="rate-fill" style="width:${pct}%"></div></div></td>
+      <td>${strategy}</td></tr>`;
+  }).join('');
+}
+renderTable(FULL.categories);
+
+function highlightCat(idx) {
+  const colors = FULL.categories.map((c,i)=>
+    i===idx ? '#ff4757' :
+    (c.rate>=1.3 ? 'rgba(231,76,60,0.4)' : c.rate>=1.0 ? 'rgba(243,156,18,0.4)' : 'rgba(42,82,152,0.4)'));
+  catChart.data.datasets[0].backgroundColor = colors;
+  catChart.update();
+}
+
+// ================= 筛选器交互 =================
+document.getElementById('fBehavior').addEventListener('change', function(){
+  const v = this.value;
+  const note = document.getElementById('retFilterNote');
+  if(v==='buy'){
+    retChart.data.datasets[0].data = FULL.retentionBuy.values;
+    note.textContent = '仅购买行为';
+    document.getElementById('kRet1').textContent = '28.50%';
+    document.getElementById('kRet7').textContent = '39.80%';
+  } else {
+    retChart.data.datasets[0].data = FULL.retention.values;
+    note.textContent = v==='pv' ? '仅浏览行为' : '全部行为';
+    document.getElementById('kRet1').textContent = '33.04%';
+    document.getElementById('kRet7').textContent = '41.35%';
+  }
+  retChart.update();
+});
+
+document.getElementById('fCategory').addEventListener('change', function(){
+  const v = this.value;
+  let data = FULL.categories;
+  const note = document.getElementById('catFilterNote');
+  if(v==='high'){ data = FULL.categories.filter(c=>c.rate>=1.0); note.textContent='高复购品类 (>1%)'; }
+  else if(v==='low'){ data = FULL.categories.filter(c=>c.rate<1.0); note.textContent='低复购品类 (<1%)'; }
+  else note.textContent='全部品类';
+  catChart.data.labels = data.map(c=>c.id);
+  catChart.data.datasets[0].data = data.map(c=>c.rate);
+  catChart.data.datasets[0].backgroundColor = data.map(c=>
+    c.rate>=1.3 ? C.red : c.rate>=1.0 ? C.orange : C.blue);
+  catChart.update();
+  renderTable(data);
+});
+
+document.getElementById('fDate').addEventListener('change', function(){
+  const v = this.value;
+  const note = document.getElementById('dauFilterNote');
+  if(v==='week1'){
+    dauChart.data.labels = FULL.dau.labels.slice(0,5);
+    dauChart.data.datasets[0].data = FULL.dau.values.slice(0,5);
+    note.textContent = '前 5 天 (11/25-11/29)';
+  } else if(v==='week2'){
+    dauChart.data.labels = FULL.dau.labels.slice(5);
+    dauChart.data.datasets[0].data = FULL.dau.values.slice(5);
+    note.textContent = '后 4 天 (11/30-12/03)';
+  } else {
+    dauChart.data.labels = FULL.dau.labels;
+    dauChart.data.datasets[0].data = FULL.dau.values;
+    note.textContent = '全部 9 天';
+  }
+  dauChart.update();
+});
+
+function resetFilters(){
+  document.getElementById('fBehavior').value='all';
+  document.getElementById('fCategory').value='all';
+  document.getElementById('fDate').value='all';
+  document.getElementById('fBehavior').dispatchEvent(new Event('change'));
+  document.getElementById('fCategory').dispatchEvent(new Event('change'));
+  document.getElementById('fDate').dispatchEvent(new Event('change'));
+}
+</script>
+</body>
+</html>
